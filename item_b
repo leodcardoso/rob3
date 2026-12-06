@@ -1,0 +1,87 @@
+clear;
+clc;
+close all;
+
+L1 = 0.5;
+L2 = 0.5;
+
+e = ETS3.Rx("q1") * ETS3.Ry("q2") * ETS3.Tz(-L1) * ...
+    ETS3.Rx("q3") * ETS3.Tz(-L2);
+
+% Converte a cadeia ETS para um modelo de corpo rígido.
+leg = ets2rbt(e);
+
+% Confere a posição da extremidade com todas as juntas em zero.
+disp('Posição da extremidade da perna com q = [0 0 0]:');
+disp(se3(leg.getTransform([0 0 0], "link5")).trvec);
+
+%% 2. Trajetória cartesiana de UMA perna: caminhada para frente
+% A perna se movimenta no plano Y-Z, abaixo do corpo.
+% Durante o apoio, o pé vai para trás em relação ao quadril.
+% Durante o balanço, o pé sobe, avança e desce.
+
+passo_meio = 0.12;  % metade do deslocamento frente/tras (m)
+yf =  passo_meio;   % posição mais à frente
+yb = -passo_meio;  % posição mais atrás
+zd = -0.85;         % altura da extremidade durante o apoio (m)
+zu = -0.77;         % altura da extremidade durante o balanço (m)
+x = 0;              % sem deslocamento lateral relativo ao quadril
+
+% Waypoints na ordem do ciclo:
+% 1 -> 2: apoio (avança o corpo / pé recua relativamente)
+% 2 -> 3: elevação
+% 3 -> 4: balanço (pé avança no ar)
+% 4 -> 5: descida
+via = [x yf zd
+       x yb zd
+       x yb zu
+       x yf zu
+       x yf zd];
+
+% Duração de cada trecho: apoio, elevação, balanço e descida (s).
+dt = 0.01;
+tsegmentos = [1.0 0.25 0.50 0.25];
+traj = mstraj(via, [], tsegmentos, [], dt, 0.1);
+
+%% 3. Cinemática inversa numérica
+qcycle = ikineTrajNum(leg, se3(eye(3), traj), "link5", ...
+    weights=[0 0 0 1 1 1]);
+
+fprintf('Numero de amostras da trajetoria: %d\n', size(qcycle, 1));
+
+%% 4. Posicionamento das duas pernas sob a barra do quadril
+% Distancia entre os quadris: 0.30 m.
+W = 0.30;
+
+legs = [ ...
+    rbtTform(leg, se3(eye(3), [-W/2 0 0])), ... % perna esquerda
+    rbtTform(leg, se3(eye(3), [ W/2 0 0]))  ... % perna direita
+];
+
+%% 5. Animação das duas pernas
+r = rateControl(50);
+N = size(qcycle, 1);
+
+% Defasagem de meio ciclo: enquanto uma perna apoia, a outra balança.
+meio_ciclo = floor(N/2);
+
+figure('Name', 'Bipede - caminhada frontal', 'Color', 'w');
+for i = 1:N
+    % Perna esquerda: ciclo normal.
+    legs(1).show(gait(qcycle, i, 0), ...
+        FastUpdate=true, PreservePlot=false);
+    hold on;
+
+    % Perna direita: mesma trajetória, defasada em meio ciclo.
+    legs(2).show(gait(qcycle, i, meio_ciclo), ...
+        FastUpdate=true, PreservePlot=false);
+    hold off;
+
+    r.waitfor;
+end
+
+%% Função auxiliar para obter uma amostra do ciclo com defasagem
+function q = gait(cycle, k, phi)
+    indice = mod(k + phi - 1, size(cycle, 1)) + 1;
+    q = cycle(indice, :);
+end
