@@ -1,8 +1,5 @@
 %% Trabalho 3 - Robótica
-% Item (e): animação do bípede usando os métodos apresentados em aula.
-% Métodos principais: ETS3, ets2rbt, quinticpolytraj, ikineTrajNum,
-% rbtTform, gait, show e rateControl.
-%
+% Item (e)
 % O modelo possui duas pernas. Cada perna tem três juntas:
 % q1: rotação frontal do quadril (X)
 % q2: rotação lateral do quadril (Y local)
@@ -66,7 +63,7 @@ fprintf('\nAnimações finalizadas.\n');
 
 %% Funções locais
 function traj = gerarTrajetoria(tipo, S, H, z0, T, dt)
-% Gera um ciclo cartesiano usando quinticpolytraj, como na Aula 10.
+% Gera um ciclo cartesiano usando quinticpolytraj
 % A estrutura do ciclo é a mesma dos itens (c) e (d):
 % balanço (avanço + elevação) e apoio (retorno com altura constante).
 
